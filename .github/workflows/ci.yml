@@ -26,9 +26,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build-framework:
-    name: Build Go Framework
+  build-app:
+    name: Build iOS App
     runs-on: macos-15
+    strategy:
+      matrix:
+        configuration: [Debug, Release]
     steps:
       - uses: actions/checkout@v4
 
@@ -48,29 +51,6 @@ jobs:
       - name: Build MihomoCore.xcframework
         run: make framework
 
-      - name: Upload framework artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: MihomoCore.xcframework
-          path: Framework/MihomoCore.xcframework
-          retention-days: 7
-
-  build-app:
-    name: Build iOS App
-    runs-on: macos-15
-    needs: build-framework
-    strategy:
-      matrix:
-        configuration: [Debug, Release]
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Download framework artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: MihomoCore.xcframework
-          path: Framework/MihomoCore.xcframework
-
       - name: Create Local.xcconfig
         run: touch Local.xcconfig
 
@@ -88,15 +68,24 @@ jobs:
   test:
     name: Unit Tests
     runs-on: macos-15
-    needs: build-framework
     steps:
       - uses: actions/checkout@v4
 
-      - name: Download framework artifact
-        uses: actions/download-artifact@v4
+      - name: Set up Go
+        uses: actions/setup-go@v5
         with:
-          name: MihomoCore.xcframework
-          path: Framework/MihomoCore.xcframework
+          go-version: '1.25'
+          cache: false
+
+      - name: Cache Go modules
+        uses: actions/cache@v4
+        with:
+          path: ~/go/pkg/mod
+          key: ${{ runner.os }}-gomod-${{ hashFiles('Go/mihomo-bridge/go.sum') }}
+          restore-keys: ${{ runner.os }}-gomod-
+
+      - name: Build MihomoCore.xcframework
+        run: make framework
 
       - name: Create Local.xcconfig
         run: touch Local.xcconfig
